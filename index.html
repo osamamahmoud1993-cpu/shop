@@ -104,7 +104,7 @@ const loadInv=t=>{reset();F.edit=t.id;F.date=t.date;if(t.k=='S'||t.k=='P'){const
 else if(t.k=='M')Object.assign(F,{move:t.move,name:t.name,method:t.method,amt:t.amt,note:t.note||''});else if(t.k=='X')Object.assign(F,{item:t.item,desc:t.desc||'',method:t.method,amt:t.amt,note:t.note||''});else if(t.k=='A')Object.assign(F,{an:t.name,aq:t.qty,aw:t.w});else Object.assign(F,{dact:t.act??'',down:t.own||''})};
 const recs=()=>db.tx.filter(t=>t.k==tab),pos=()=>{const a=recs(),c=a.findIndex(t=>t.id==F.edit);return c<0?'جديد':(c+1)+' / '+a.length};
 const navBar=()=>`<div class="row"><button data-nv="first">⏮</button><button data-nv="prev">◀ السابق</button><b style="text-align:center">${pos()}</b><button data-nv="next">التالي ▶</button><button data-nv="last">⏭</button></div><button data-nv="new">سجل جديد</button>`;
-const put=rec=>{const i=F.edit?db.tx.findIndex(x=>x.id==F.edit):-1;if(i<0)return db.tx.push(rec);rec.id=F.edit;if(rec.k=='A')rec.date=db.tx[i].date;db.tx[i]=rec};
+const put=rec=>{const i=F.edit?db.tx.findIndex(x=>x.id==F.edit):-1;if(i<0)return db.tx.push(rec);rec.id=F.edit;rec.x=db.tx[i].x;if(rec.k=='A')rec.date=db.tx[i].date;db.tx[i]=rec};
 const stepLine=(n,s)=>{const it=db.items.find(i=>i.name==n);let l=F.lines.find(x=>x.name==n);if(!l){if(s<0)return;l={name:n,it,q:0,u:it.ds=='sub'&&(it.per||it.ppk)?'حبة':'وحدة',d:0};price(l);F.lines.push(l)}l.q=Math.max(0,+(l.q+(s||1)).toFixed(3));if(!l.q)F.lines.splice(F.lines.indexOf(l),1)};
 const iso=n=>typeof n=='number'?new Date(Date.UTC(1899,11,30)+n*864e5).toISOString().slice(0,10):'';
 const fresh=t=>!t.arch||t.arch>(db.syncT||0);
@@ -170,7 +170,7 @@ if(t.k=='P'&&t.type==L.buy[0])cash-=t.lines.reduce((s,l)=>s+lineTot(l),0);
 if(t.k=='M'&&t.method==L.pay[0])cash+=t.move==L.move[0]?t.amt:-t.amt;
 if(t.k=='X'&&t.method==L.ex[0])cash-=t.amt});return{cash,credit}}
 const label=t=>t.k=='J'?'تسوية '+t.name+' '+t.act:t.k=='I'?'صنف جديد '+t.item.name:t.k=='N'?'اسم جديد '+t.name:t.k=='A'?'طلب '+t.name+' × '+t.qty:({S:'بيع ',P:'شراء ',M:t.move+' ',X:'مصروف '}[t.k])+(t.inv||'')+' '+(t.k=='X'?t.item:t.name)+' | '+money(t.lines?t.lines.reduce((s,l)=>s+lineTot(l),0):t.amt);
-function exportView(){const s=sums(),p=db.tx.filter(t=>!t.arch&&!t.r),a=db.tx.filter(t=>t.arch);
+function exportView(){const s=sums(),p=db.tx.filter(t=>!t.arch&&!t.r&&!t.x),a=db.tx.filter(t=>t.arch);
 const nw=[...new Set(db.tx.filter(t=>!t.arch&&t.isNew).map(t=>t.name))];
 return `<div class="row"><label>من<input type="date" data-r="a" value="${range.a}"></label><label>إلى<input type="date" data-r="b" value="${range.b}"></label></div>
 <div class="box">صافي حركة الدرج على هذا الهاتف<div class="tot">${money(s.cash)}</div>إجمالي المبيعات الآجلة: <b>${money(s.credit)}</b></div>
@@ -199,7 +199,7 @@ const col=(r,name)=>{for(let i=0;i<8;i++){const c=(r[i]||[]).indexOf(name);if(c>
 const clean=a=>[...new Set(a.map(x=>String(x).trim()).filter(Boolean))];
 const it=rows('الأصناف'),[nm,cat,unit,pr,pp,ppk]=['اسم الصنف','القسم','وحدة البيع','سعر البيع الافتراضي','سعر بيع الحبة','عدد الحبات في الكيلو'].map(c=>col(it,c));
 const C=['متوسط التكلفة الحالي','تكلفة الحبة','حالة الصنف','الرصيد الحالي','كمية الشراء المقترحة','المبلغ المطلوب','كمية أول المدة','آخر سعر شراء','تكلفة وحدة أول المدة','حد إعادة الطلب','الكمية المستهدفة','عبوة الشراء'].map(c=>col(it,c));
-const items=nm.map((n,i)=>({name:String(n).trim(),cat:cat[i],unit:unit[i],pr:num(pr[i]),pp:num(pp[i]),ppk:num(ppk[i]),sub:num(ppk[i])?'حبة':'',per:num(ppk[i]),ps:num(pp[i]),c:num(C[0][i]),cp:num(C[1][i]),st:C[2][i],bal:num(C[3][i]),need:num(C[4][i]),amt:num(C[5][i]),oq:num(C[3][i]),oc:num(C[0][i])||num(C[7][i])||num(C[8][i]),lp:num(C[7][i]),ro:num(C[9][i]),tg:num(C[10][i]),pack:num(C[11][i])})).filter(x=>x.name);
+const items=nm.map((n,i)=>({name:String(n).trim(),cat:cat[i],unit:unit[i],pr:num(pr[i]),pp:num(pp[i]),ppk:num(ppk[i]),sub:num(ppk[i])?'حبة':'',per:num(ppk[i]),ps:num(pp[i]),c:num(C[0][i]),cp:num(C[1][i]),st:C[2][i],bal:num(C[3][i]),need:num(C[4][i]),amt:num(C[5][i]),oq:num(C[6][i]),oc:num(C[8][i]),lp:num(C[7][i]),ro:num(C[9][i]),tg:num(C[10][i]),pack:num(C[11][i])})).filter(x=>x.name);
 db.tx.filter(t=>t.k=='I'&&fresh(t)).forEach(t=>{if(!items.some(i=>i.name==t.item.name))items.push(t.item)});
 try{const sb=col(it,'الوحدة الفرعية'),ns=nm.map(n=>String(n).trim());items.forEach(x=>{const v=sb[ns.indexOf(x.name)];if(v)x.sub=v})}catch(e){}
 const c=rows('العملاء'),s=rows('الإعدادات'),lists={};
@@ -217,8 +217,18 @@ lists.dept=clean(col(s,'الأقسام').slice(0,20));lists.units=clean(col(s,'�
 const dr=rows('لوحة'),find=h=>{for(let a=0;a<dr.length;a++)for(let b=0;b<dr[a].length;b++)if(String(dr[a][b]).trim()==h)return[a,b]},grab=(h,n,w)=>{const p=find(h);return p?Array.from({length:n},(_,i)=>(dr[p[0]+2+i]||[]).slice(p[1],p[1]+w)).filter(x=>x[0]!==''):[]};
 const dash={kpi:['إجمالي المبيعات','المبيعات النقدية','المبيعات الآجلة','تحويل ومحفظة','تكلفة البضاعة المباعة','مجمل الربح','هامش الربح %','إجمالي المصروفات','صافي الربح','رصيد الدرج الحالي','مستحقات عند العملاء (حالياً)','التزامات للموردين (حالياً)','المطلوب لتعويض النواقص'].map(h=>{const p=find(h);return p?[h,(dr[p[0]+1]||[])[p[1]]]:null}).filter(Boolean),t1:grab('أعلى 10 أصناف مبيعاً',10,2),t2:grab('أعلى 10 أصناف ربحية',10,2),dp:grab('المبيعات حسب القسم',8,3)};
 if(!items.some(i=>i.c>0))alert('الملف محفوظ بدون نتائج المعادلات. افتحه في Excel واحفظه ثم حدّث.');else{const z=items.filter(i=>!(i.c>0||i.lp>0));if(z.length)alert(z.length+' صنف بدون تكلفة في الملف، منهم: '+z.slice(0,4).map(i=>i.name).join('، '))}
-if(db.tx.length&&!confirm('سيتم اعتماد أرصدة الإكسيل الحالية كأرصدة أول المدة ومسح حركات هذا الهاتف. متابعة؟'))return;db.tx=[];
-Object.assign(db,{ob:{c:open('اسم العميل','المتبقي على العميل'),s:open('اسم المورد','المتبقي للمورد')},syncT:Date.now(),items,cust,supp,lists,sync:new Date().toLocaleString('ar-EG')});remerge();if(save())alert(`تم التحديث: ${items.length} صنف`)}
+if(db.tx.length&&!confirm('سيتم استبدال كل الحركات المسجلة على هذا الجهاز بحركات ملف الإكسيل. متابعة؟'))return;
+const TX=[],txt=v=>String(v??'').trim(),add=(k,i,o)=>TX.push({id:(1000+i)+'.'+k,k,x:1,sy:0,...o}),each=(p,h,f)=>tb(p,h).forEach((a,i)=>{if(a[0]!=='')f(a,i)}),inv={};
+const group=(k,i,no,date,name,type,line)=>{const key=k+'|'+no+'|'+date+'|'+name+'|'+type;if(!inv[key]){inv[key]={id:(1000+i)+'.'+k,k,x:1,inv:txt(no),date,name,type,lines:[]};TX.push(inv[key])}inv[key].lines.push(line)};
+each('المبيعات',['التاريخ','رقم الفاتورة','اسم العميل','نوع البيع','اسم الصنف','الكمية','سعر البيع المعتمد','الخصم','البيع بـ'],([d,no,n,t,it,q,p,ds,u],i)=>{if(!txt(it))return;if(txt(u)=='تسوية')add('J',i,{date:iso(d),name:txt(it),act:num(q)});else group('S',i,no,iso(d),txt(n),txt(t),{name:txt(it),q:num(q),p:num(p),d:num(ds),u:txt(u)=='حبة'?'حبة':'وحدة'})});
+each('المشتريات',['التاريخ','رقم فاتورة الشراء','اسم المورد','طريقة السداد','اسم الصنف','الكمية','سعر شراء الوحدة'],([d,no,n,t,it,q,p],i)=>{if(txt(it))group('P',i,no,iso(d),txt(n),txt(t),{name:txt(it),q:num(q),p:num(p),d:0})});
+each('العملاء',['تاريخ الحركة','نوع الحركة','الاسم','طريقة الدفع','المبلغ','ملاحظات'],([d,m,n,me,a,no],i)=>add('M',i,{date:iso(d),move:txt(m),name:txt(n),method:txt(me),amt:num(a),note:txt(no)}));
+each('المصروفات',['التاريخ','بند المصروف','البيان','طريقة الدفع','المبلغ','ملاحظات'],([d,it,de,me,a,no],i)=>add('X',i,{date:iso(d),item:txt(it),desc:txt(de),method:txt(me),amt:num(a),note:txt(no)}));
+try{each('حركة',['التاريخ','توريد (+) أو سحب (-)','الجرد الفعلي'],([d,own,act],i)=>add('D',i,{date:iso(d),own:num(own),act:act===''?null:num(act)}))}catch(e){}
+try{each('طلبات',['التاريخ','الصنف','الكمية','الحالة'],([d,n,q,w],i)=>add('A',i,{date:iso(d),name:txt(n),qty:num(q),w:txt(w)}))}catch(e){}
+try{db.dopen=num(rows('الدرج')[2][1])}catch(e){}
+db.tx=TX;TX.forEach(t=>{if(t.inv&&t.inv.startsWith(db.dev+'-'))db.n[t.k]=Math.max(db.n[t.k]||0,+t.inv.split('-')[1]||0)});
+Object.assign(db,{ob:{c:open('اسم العميل','رصيد أول المدة'),s:open('اسم المورد','رصيد أول للمورد')},syncT:Date.now(),items,cust,supp,lists,sync:new Date().toLocaleString('ar-EG')});remerge();if(save())alert(`تم التحديث: ${items.length} صنف، ${TX.filter(t=>t.k=='S').length} فاتورة بيع، ${TX.filter(t=>t.k=='P').length} فاتورة شراء، ${TX.filter(t=>'MX'.includes(t.k)).length} حركة نقدية ومصروف`)}
 function submit(){let pay=null;if(tab=='S'&&!commit())return alert('أكمل العدد والسعر للصنف الحالي');const L=db.lists,name=(F.name||'').trim(),t={id:Date.now()+''+Math.random(),k:tab,date:F.date};
 if(!db.dev){alert('حدد كود الجهاز أولاً');return go('C')}
 if(!F.date)return alert('حدد التاريخ');
@@ -230,7 +240,7 @@ if(tab=='S'&&F.type==L.sale[1]&&num(F.paid)>total()+1e-9)return alert('المد�
 Object.assign(t,{type:F.type,name:name||db.cust[0],inv:F.edit?F.einv:db.dev+'-'+String(++db.n[tab]).padStart(4,'0'),lines:F.lines.map(({it,...l})=>l)})}
 else{const a=num(F.amt);if(a<=0)return alert('اكتب المبلغ');if(tab=='M'&&!name)return alert('اختر الاسم');Object.assign(t,{amt:a,note:F.note,method:F.method},tab=='M'?{move:F.move,name}:{item:F.item,desc:F.desc})}
 if(t.name){t.side=tab=='P'||(tab=='M'&&F.move==L.move[1])?'s':'c';const a=t.side=='s'?db.supp:db.cust;if(!a.includes(t.name)){if(!confirm('اسم جديد: '+t.name+'؟'))return;a.push(t.name);t.isNew=true}}
-if(F.edit){const i=db.tx.findIndex(x=>x.id==F.edit);if(db.tx[i].arch)return alert('الفاتورة اتأرشفت ولا يمكن تعديلها');t.id=F.edit;db.tx[i]=t;if(t.k=='S'){const pi=db.tx.findIndex(x=>x.k=='M'&&x.note=='دفعة فاتورة '+t.inv),amt=t.type==L.sale[1]?num(F.paid):0;if(amt>0){const p={...(pi>=0?db.tx[pi]:{id:Date.now()+'p',k:'M',move:L.move[0],method:L.pay[0],note:'دفعة فاتورة '+t.inv,side:'c'}),date:t.date,name:t.name,amt};delete p.sy;pi>=0?db.tx[pi]=p:db.tx.push(p)}else if(pi>=0){(db.del=db.del||[]).push(db.tx[pi].id);db.tx.splice(pi,1)}}if(save()){reset();draw();alert('تم حفظ التعديل')}return}
+if(F.edit){const i=db.tx.findIndex(x=>x.id==F.edit);if(db.tx[i].arch)return alert('الفاتورة اتأرشفت ولا يمكن تعديلها');t.id=F.edit;t.x=db.tx[i].x;db.tx[i]=t;if(t.k=='S'){const pi=db.tx.findIndex(x=>x.k=='M'&&x.note=='دفعة فاتورة '+t.inv),amt=t.type==L.sale[1]?num(F.paid):0;if(amt>0){const p={...(pi>=0?db.tx[pi]:{id:Date.now()+'p',k:'M',move:L.move[0],method:L.pay[0],note:'دفعة فاتورة '+t.inv,side:'c'}),date:t.date,name:t.name,amt};delete p.sy;pi>=0?db.tx[pi]=p:db.tx.push(p)}else if(pi>=0){(db.del=db.del||[]).push(db.tx[pi].id);db.tx.splice(pi,1)}}if(save()){reset();draw();alert('تم حفظ التعديل')}return}
 if(tab=='S'&&t.type==L.sale[1]&&num(F.paid)>0)pay={id:Date.now()+'p',k:'M',date:t.date,move:L.move[0],name:t.name,amt:num(F.paid),note:'دفعة فاتورة '+t.inv,method:L.pay[0],side:'c'};
 db.tx.push(t);if(pay)db.tx.push(pay);if(!save()){db.tx.pop();if(pay)db.tx.pop();return}reset();draw();lastT=t;toast(t.k=='S'?'✔ تم حفظ فاتورة البيع '+t.inv+' <button data-act="plast" style="width:auto;margin-inline-start:8px;min-height:36px">طباعة</button>':t.k=='P'?'✔ تم حفظ فاتورة الشراء '+t.inv:'✔ تم الحفظ',1)}
 const lastBuy=n=>{let b=null;db.tx.filter(t=>t.k=='P').forEach(t=>t.lines.forEach(l=>{const i=parseFloat(t.id);if(l.name==n&&(!b||t.date>b.d||(t.date==b.d&&i>b.i)))b={d:t.date,i,p:l.p}}));return b?b.p:0};
@@ -280,7 +290,7 @@ if(ex){Object.assign(ex,f);const t=db.tx.find(x=>x.k=='I'&&x.item.name==ex.name)
 else if(d.act=='party'){if(!db.dev)return alert('حدد الكود أولاً');const side=F.move==db.lists.move[0]?'c':'s',a=side=='c'?db.cust:db.supp,n=(prompt('الاسم الجديد')||'').trim();if(!n)return;if(a.some(x=>norm(x)==norm(n)))return alert('موجود بالفعل');
 a.push(n);db.tx.push({id:'N'+Date.now(),k:'N',date:today(),name:n,side,phone:prompt('رقم الهاتف (اختياري)')||''});save();F.name=n}
 else if(d.act=='ask'){const n=(F.an||'').trim(),qv=num(F.aq);if(!db.dev||!n||qv<=0)return alert('حدد الكود والصنف والكمية');put({id:'A'+Date.now(),k:'A',date:today(),name:n,qty:qv,w:F.aw||'شغالين فيه'});save();reset()}
-else if(d.act=='export'){const p=db.tx.filter(t=>!t.arch&&!t.r);if(!p.length)return alert('لا توجد حركات');exportX(p,'ترحيل');F.sent=p.map(t=>t.id)}
+else if(d.act=='export'){const p=db.tx.filter(t=>!t.arch&&!t.r&&!t.x);if(!p.length)return alert('لا توجد حركات');exportX(p,'ترحيل');F.sent=p.map(t=>t.id)}
 else if(d.act=='exArch')return exportX(db.tx.filter(t=>t.arch&&inR(t)),'أرشيف');
 else if(d.act=='arch'){if(!confirm('هل لصقت الملف في شيت المحل وحفظته؟')||!confirm('تأكيد أخير: أرشفة الحركات المصدّرة؟'))return;db.tx.forEach(t=>{if(F.sent.includes(t.id))t.arch=Date.now()});save();F.sent=null}
 else if(d.act=='backup'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download=`backup-${db.dev}-${today()}.json`;a.click();return}
